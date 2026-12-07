@@ -7,6 +7,7 @@ import AuthPage from "@/components/AuthPage";
 import ChatSidebar, { type ContactRow, type GroupRow } from "@/components/ChatSidebar";
 import ChatWindow, { type MessageRow } from "@/components/ChatWindow";
 import EmptyChat from "@/components/EmptyChat";
+import { useOnlineUsers } from "@/hooks/useOnlineUsers";
 import AdminPanel from "@/components/AdminPanel";
 import NewChatDialog from "@/components/NewChatDialog";
 import NewGroupDialog from "@/components/NewGroupDialog";
@@ -189,6 +190,7 @@ const Index = () => {
       .then(({ data }) => { if (data) setMessagesByConv((prev) => ({ ...prev, [activeConv]: data as MessageRow[] })); });
   }, [activeConv]);
 
+  const onlineUsers = useOnlineUsers(session?.user.id);
   const contacts: ContactRow[] = useMemo(() => {
     if (!session) return [];
     return conversations.map((c) => {
@@ -200,10 +202,10 @@ const Index = () => {
         id: c.id, otherUserId: otherId, name: p.display_name, avatar: p.avatar_initials,
         isVerified: p.is_verified, isOfficial: p.is_official,
         lastMessage: last?.content ?? "—",
-        time: formatTime(c.last_message_at), online: true,
+        time: formatTime(c.last_message_at), online: onlineUsers.has(otherId),
       } as ContactRow;
     }).filter(Boolean) as ContactRow[];
-  }, [conversations, profiles, session, messagesByConv]);
+  }, [conversations, profiles, session, messagesByConv, onlineUsers]);
 
   const groupRows: GroupRow[] = useMemo(() => groups.map((g) => ({
     id: g.id, name: g.name, avatar: g.avatar_initials,
@@ -297,7 +299,7 @@ const Index = () => {
                     contactName={otherProfile.display_name}
                     contactAvatar={otherProfile.avatar_initials}
                     contactAvatarUrl={otherProfile.avatar_url}
-                    contactOnline={true}
+                    contactOnline={onlineUsers.has(otherProfile.user_id)}
                     contactIsVerified={otherProfile.is_verified}
                     contactIsOfficial={otherProfile.is_official}
                     contactUserId={otherProfile.user_id}
