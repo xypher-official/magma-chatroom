@@ -177,3 +177,14 @@
 
 @keyframes gradient-x { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 .animate-gradient-x { background-size: 200% 200%; animation: gradient-x 3s ease infinite; }
+
+/* Live location map (dark Magma tiles + radar pins) */
+.magma-dark-tiles { filter: invert(1) hue-rotate(185deg) brightness(0.85) contrast(0.9) saturate(0.6) sepia(0.25); }
+.magma-loc-pin { position: relative; width: 44px; height: 44px; }
+.magma-loc-wave { position: absolute; inset: 0; border-radius: 9999px; background: var(--ring); opacity: .45; animation: magma-loc-wave 2s ease-out infinite; }
+.magma-loc-wave.d2 { animation-delay: 1s; }
+@keyframes magma-loc-wave { from { transform: scale(1); opacity: .45; } to { transform: scale(2.6); opacity: 0; } }
+.leaflet-marker-icon { transition: transform 0.9s linear; }
+.leaflet-container { background: #1a0f0b; font-family: inherit; }
+.leaflet-control-attribution { background: rgba(0,0,0,.4) !important; color: #aaa !important; font-size: 9px; }
+.leaflet-control-attribution a { color: #f97316 !important; }
