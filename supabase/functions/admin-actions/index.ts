@@ -142,31 +142,6 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Self-promote to admin if username matches AND password verified via login
-    if (action === "claim_admin") {
-      const { data: profile } = await admin
-        .from("profiles")
-        .select("username")
-        .eq("user_id", me.id)
-        .single();
-      if (profile?.username !== "XypherDev") {
-        return new Response(JSON.stringify({ error: "forbidden" }), {
-          status: 403,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      await admin
-        .from("user_roles")
-        .upsert({ user_id: me.id, role: "admin" }, { onConflict: "user_id,role" });
-      await admin
-        .from("profiles")
-        .update({ is_verified: true })
-        .eq("user_id", me.id);
-      return new Response(JSON.stringify({ ok: true }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
     // All actions below require admin role
     const { data: roleRow } = await admin
       .from("user_roles")

@@ -81,9 +81,6 @@ const AuthPage = () => {
         const { data: { session } } = await supabase.auth.getSession();
         if (session) {
           await supabase.functions.invoke("admin-actions", { body: { action: "bootstrap_support_for_me" } });
-          if (u === "XypherDev") {
-            await supabase.functions.invoke("admin-actions", { body: { action: "claim_admin" } });
-          }
         }
       } catch (err) { console.warn("bootstrap failed", err); }
     } catch (err: any) {

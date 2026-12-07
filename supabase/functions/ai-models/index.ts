@@ -85,7 +85,15 @@ async function fetchModels(provider: string, apiKey: string, baseUrl: string) {
     cerebras: "https://api.cerebras.ai/v1",
     huggingface: "https://router.huggingface.co/v1",
   };
-  const base = (baseUrl || bases[provider] || "").replace(/\/+$/, "");
+  // Only known provider hosts are allowed; caller-supplied URLs are never fetched.
+  let base = (bases[provider] || "").replace(/\/+$/, "");
+  if (baseUrl) {
+    const allowed = new Set(Object.values(bases).map((u) => new URL(u).host));
+    try {
+      const u = new URL(baseUrl);
+      if (u.protocol === "https:" && allowed.has(u.host)) base = baseUrl.replace(/\/+$/, "");
+    } catch { /* ignore invalid */ }
+  }
   if (!base) throw new Error(`Proveedor desconocido: ${provider}`);
 
   const r = await fetch(`${base}/models`, { headers: { Authorization: `Bearer ${key}` } });
