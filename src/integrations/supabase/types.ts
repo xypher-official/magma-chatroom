@@ -916,6 +916,39 @@ export type Database = {
         }
         Relationships: []
       }
+      plus_personalization: {
+        Row: {
+          bubble_color: string | null
+          favorite_themes: string[]
+          profile_mood: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bubble_color?: string | null
+          favorite_themes?: string[]
+          profile_mood?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bubble_color?: string | null
+          favorite_themes?: string[]
+          profile_mood?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plus_personalization_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           allow_dms: boolean

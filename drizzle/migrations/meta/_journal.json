@@ -64,6 +64,13 @@
       "when": 1796667015396,
       "tag": "0008_group_join_requires_invite",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797047352233,
+      "tag": "0009_christmas_personalization",
+      "breakpoints": true
     }
   ]
 }
