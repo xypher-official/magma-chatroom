@@ -19,6 +19,11 @@ import { useAutoTranslate } from "@/hooks/useAutoTranslate";
 import { useTyping } from "@/hooks/useTyping";
 import TypingIndicator from "./TypingIndicator";
 import ExpandedComposer from "./ExpandedComposer";
+import LocationShareDialog from "./LocationShareDialog";
+import LiveLocationMap from "./LiveLocationMap";
+import LocationMessageCard from "./LocationMessageCard";
+import { useLocationShare } from "@/hooks/useLocationShare";
+import { MapPin } from "lucide-react";
 
 const TranslatedGroupText = ({ text }: { text: string }) => {
   const translated = useAutoTranslate(text);
@@ -48,6 +53,9 @@ const fmt = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-dig
 const GroupChatWindow = ({ group, myUserId, isAdmin, profiles, onBack, onOpenManage, onMyRoleResolved }: Props) => {
   const { t } = useI18n();
   const wallStyle = useMyWallpaper();
+  const loc = useLocationShare(myUserId);
+  const [showLoc, setShowLoc] = useState(false);
+  const [showMap, setShowMap] = useState(false);
   const [messages, setMessages] = useState<GroupMsg[]>([]);
   const [input, setInput] = useState("");
   const [showTools, setShowTools] = useState(false);
@@ -294,6 +302,7 @@ const GroupChatWindow = ({ group, myUserId, isAdmin, profiles, onBack, onOpenMan
                   {hasImage && (
                     <img src={msg.media_url!} alt="" className="rounded-xl mb-1 max-h-72 w-full object-cover" loading="lazy" />
                   )}
+                  {!isDeleted && msg.media_type === "location" && msg.media_url && <LocationMessageCard url={msg.media_url} isOwn={isOwn} onOpen={() => setShowMap(true)} />}
                   {hasAudio && <VoiceMessageBubble url={msg.media_url!} isOwn={isOwn} />}
                   {!isDeleted && msg.media_url && msg.media_type?.startsWith("video") && (
                     <video src={msg.media_url} controls className="rounded-xl mb-1 max-h-72 w-full" />
@@ -389,6 +398,7 @@ const GroupChatWindow = ({ group, myUserId, isAdmin, profiles, onBack, onOpenMan
                 <Plus size={20} />
               </motion.button>
             </div>
+            <button type="button" onClick={() => setShowLoc(true)} aria-label="Compartir ubicación en el grupo" className="p-2 shrink-0 rounded-xl text-primary hover:bg-muted"><MapPin size={18}/></button>
             <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()}
               onInput={sendTyping}
               placeholder={t("chat.placeholder")}
@@ -405,6 +415,12 @@ const GroupChatWindow = ({ group, myUserId, isAdmin, profiles, onBack, onOpenMan
           </div>
         )}
       </div>
+      <LocationShareDialog open={showLoc} sharing={loc.sharing} onClose={() => setShowLoc(false)} onStart={async duration => {
+        const id = await loc.start({duration, groupId:group.id});
+        if(id) { await send(`${window.location.origin}/share/loc/${id}`, 'location', `📍 ${myName ?? 'Alguien'} compartió su ubicación`); setShowMap(true); }
+        setShowLoc(false);
+      }} onStop={() => { void loc.stop(); setShowLoc(false); }} />
+      <LiveLocationMap open={showMap} onClose={() => setShowMap(false)} myUserId={myUserId} groupId={group.id} contactName={group.name} mySharing={loc.sharing} onStopMine={() => void loc.stop()} />
       <ExpandedComposer open={showExpanded} value={input}
         onChange={(v) => { setInput(v); sendTyping(); }}
         onClose={() => setShowExpanded(false)}

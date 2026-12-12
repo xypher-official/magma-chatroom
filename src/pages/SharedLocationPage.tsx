@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import LavaParticles from "@/components/LavaParticles";
 import { useLocationShare } from "@/hooks/useLocationShare";
-import MapAutoFit from "@/components/MapAutoFit";
+import LiveLocationMap from "@/components/LiveLocationMap";
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -52,7 +52,8 @@ const SharedLocationPage = () => {
 
   // map data
   const [pings, setPings] = useState<{ uid: string; name: string; isMe: boolean; lat: number; lng: number; acc?: number | null }[]>([]);
-  const myLoc = useLocationShare(myUserId ?? undefined);
+  const [scope, setScope] = useState<{conversationId?:string;groupId?:string}>({});
+  const [shareError, setShareError] = useState<string | null>(null);
 
   // Load sharer profile (public)
   useEffect(() => {
@@ -86,7 +87,10 @@ const SharedLocationPage = () => {
         .select("user_id, active, conversation_id, group_id")
         .eq("id", shareId!)
         .maybeSingle();
-      if (error) console.warn("share fetch", error);
+      if (error) { setShareError("No pudimos cargar esta ubicación. Vuelve a abrir el enlace."); setStage("confirm"); return; }
+      if (!share) { setShareError("Este enlace no está disponible o no perteneces a este chat."); setStage("confirm"); return; }
+      if (!share.active) { setShareError("Esta ubicación ya no se está compartiendo."); setStage("confirm"); return; }
+      setScope({conversationId:share.conversation_id ?? undefined,groupId:share.group_id ?? undefined});
       const { data: me } = await supabase.from("profiles")
         .select("user_id, display_name, username, avatar_initials, avatar_url")
         .eq("user_id", uid).maybeSingle();
@@ -125,81 +129,7 @@ const SharedLocationPage = () => {
     } finally { setLoading(false); }
   };
 
-  const confirmIdentity = async () => {
-    setStage("map");
-    // Always start sharing my own location so the map has at least one ping
-    // even when RLS hides the share row from the viewer.
-    if (myUserId && shareId) {
-      try {
-        const { data: share } = await supabase.from("location_shares")
-          .select("conversation_id, group_id")
-          .eq("id", shareId).maybeSingle();
-        await myLoc.start({
-          duration: "1h",
-          conversationId: share?.conversation_id ?? undefined,
-          groupId: share?.group_id ?? undefined,
-        });
-      } catch (e) {
-        console.warn("could not bind to share, sharing anyway", e);
-        await myLoc.start({ duration: "1h" });
-      }
-    }
-  };
-
-  // Load pings + subscribe (map stage)
-  useEffect(() => {
-    if (stage !== "map" || !shareId) return;
-    // Local fallback: if RLS or empty pings keep the map blank, at least show
-    // my own browser geolocation so the user always sees a map.
-    let geoId: number | null = null;
-    if (navigator.geolocation) {
-      geoId = navigator.geolocation.watchPosition((pos) => {
-        setPings((prev) => {
-          const others = prev.filter((p) => !p.isMe);
-          return [...others, { uid: "me-local", name: "Tú", isMe: true,
-            lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }];
-        });
-      }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
-    }
-    const refresh = async () => {
-      const { data: share } = await supabase.from("location_shares")
-        .select("conversation_id, group_id, user_id")
-        .eq("id", shareId).maybeSingle();
-      if (!share) return; // keep local pings only
-      let q = supabase.from("location_shares").select("id, user_id").eq("active", true);
-      if (share.conversation_id) q = q.eq("conversation_id", share.conversation_id);
-      else if (share.group_id) q = q.eq("group_id", share.group_id);
-      const { data: shares } = await q;
-      if (!shares) return;
-      const items = await Promise.all(shares.map(async (s) => {
-        const { data: p } = await supabase.from("location_pings")
-          .select("lat,lng,accuracy,created_at").eq("share_id", s.id)
-          .order("created_at", { ascending: false }).limit(1).maybeSingle();
-        const { data: pr } = await supabase.from("profiles")
-          .select("display_name").eq("user_id", s.user_id).maybeSingle();
-        if (!p) return null;
-        return { uid: s.user_id, name: pr?.display_name ?? "?", isMe: s.user_id === myUserId,
-          lat: (p as Ping).lat, lng: (p as Ping).lng, acc: (p as Ping).accuracy };
-      }));
-      const remote = items.filter(Boolean) as any[];
-      // Merge with any local-only "me" marker if there is no remote one for me
-      setPings((prev) => {
-        const localMe = prev.find((p) => p.uid === "me-local");
-        const hasRemoteMe = remote.some((p) => p.isMe);
-        return hasRemoteMe || !localMe ? remote : [...remote, localMe];
-      });
-    };
-    refresh();
-    const ch = supabase.channel(`shared-${shareId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "location_pings" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "location_shares" }, refresh)
-      .subscribe();
-    const iv = setInterval(refresh, 8000);
-    return () => {
-      supabase.removeChannel(ch); clearInterval(iv);
-      if (geoId !== null && navigator.geolocation) navigator.geolocation.clearWatch(geoId);
-    };
-  }, [stage, shareId, myUserId]);
+  const confirmIdentity = async () => { if (!shareError) setStage("map"); };
 
   if (stage === "loading") {
     return (
@@ -261,6 +191,7 @@ const SharedLocationPage = () => {
     );
   }
 
+  if (shareError) return <div className="min-h-dvh bg-background flex flex-col items-center justify-center gap-4 p-6"><MapPin className="text-primary" size={36}/><p role="alert" className="text-center text-muted-foreground">{shareError}</p><button className="rounded-xl bg-primary px-4 py-3 text-primary-foreground" onClick={() => navigate('/')}>Volver a los chats</button></div>;
   if (stage === "confirm") {
     return (
       <div className="min-h-screen flex items-center justify-center px-4 bg-background relative overflow-hidden">
@@ -300,52 +231,6 @@ const SharedLocationPage = () => {
     );
   }
 
-  // Map stage
-  const center: [number, number] = pings.length
-    ? [pings.reduce((a, p) => a + p.lat, 0) / pings.length, pings.reduce((a, p) => a + p.lng, 0) / pings.length]
-    : [0, 0];
-
-  return (
-    <div className="flex flex-col bg-background" style={{ height: "100dvh" }}>
-      <div className="px-4 py-3 border-b border-border glass-panel flex items-center gap-3">
-        <button onClick={() => navigate("/")} className="p-2 rounded-lg hover:bg-muted text-muted-foreground">
-          <MapPin size={18} />
-        </button>
-        <div className="flex-1 min-w-0">
-          <h3 className="font-bold text-foreground truncate">
-            Ubicación de {sharerProfile?.display_name}
-          </h3>
-          <p className="text-xs text-muted-foreground truncate">
-            {pings.length} persona{pings.length === 1 ? "" : "s"} en vivo
-          </p>
-        </div>
-      </div>
-      <div className="flex-1 relative">
-        {pings.length === 0 ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 ember-bg">
-            <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 1.6, repeat: Infinity }}>
-              <MapPin size={42} className="text-primary mb-3" />
-            </motion.div>
-            <p className="font-semibold text-foreground">Esperando el primer ping…</p>
-            <p className="text-sm text-muted-foreground mt-1">La ubicación aparecerá en segundos</p>
-          </div>
-        ) : (
-          <MapContainer center={center} zoom={14} style={{ height: "100%", width: "100%" }}>
-            <TileLayer attribution='&copy; OpenStreetMap'
-              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
-            <MapAutoFit points={pings} />
-            {pings.flatMap((p, i) => [
-              <Marker key={`m-${p.uid}-${i}`} position={[p.lat, p.lng]} icon={p.isMe ? meIcon : themIcon}>
-                <Popup><strong>{p.isMe ? "Tú" : p.name}</strong></Popup>
-              </Marker>,
-              p.acc ? <Circle key={`c-${p.uid}-${i}`} center={[p.lat, p.lng]} radius={p.acc}
-                pathOptions={{ color: p.isMe ? "#f97316" : "#3b82f6", fillOpacity: 0.08, weight: 1 }} /> : null,
-            ])}
-          </MapContainer>
-        )}
-      </div>
-    </div>
-  );
+  return <LiveLocationMap open myUserId={myUserId!} conversationId={scope.conversationId} groupId={scope.groupId} contactName={sharerProfile?.display_name} onClose={() => navigate('/')} />;
 };
-
 export default SharedLocationPage;

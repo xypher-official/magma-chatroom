@@ -188,3 +188,7 @@
 .leaflet-container { background: #1a0f0b; font-family: inherit; }
 .leaflet-control-attribution { background: rgba(0,0,0,.4) !important; color: #aaa !important; font-size: 9px; }
 .leaflet-control-attribution a { color: #f97316 !important; }
+
+@layer utilities {
+  .location-preview-pin { display:block; width:22px;height:22px;border:3px solid hsl(var(--foreground));border-radius:50%;background:hsl(var(--primary));box-shadow:0 0 0 7px hsl(var(--primary)/0.25); }
+}

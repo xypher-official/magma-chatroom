@@ -4,14 +4,15 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { X, Navigation, Square, LocateFixed, Users, Radio, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { liveLocChannel } from "@/hooks/useLocationShare";
+import { useLiveLocations } from "@/hooks/useLiveLocations";
+import { locationDistanceKm, type LivePoint } from "@/lib/liveLocation";
 
 interface Props {
   open: boolean; onClose: () => void; myUserId: string;
   conversationId?: string; groupId?: string; contactName?: string;
   mySharing?: boolean; onStopMine?: () => void;
 }
-type Live = { uid: string; lat: number; lng: number; acc?: number | null; heading?: number | null; speed?: number | null; ts: number; expires?: string | null };
+type Live = LivePoint;
 type Prof = { name: string; avatar?: string | null };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -50,7 +51,11 @@ const left = (iso: string | null | undefined, now: number) => {
 
 const LiveLocationMap = ({ open, onClose, myUserId, conversationId, groupId, contactName, mySharing, onStopMine }: Props) => {
   const scope = conversationId ?? groupId;
-  const [live, setLive] = useState<Record<string, Live>>({});
+  const { live: remote, error: locationError } = useLiveLocations(conversationId, groupId, open);
+  const [own, setOwn] = useState<Live | null>(null);
+  const [geoError, setGeoError] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const live = { ...remote, ...(own ? { [myUserId]: { ...own, expires: remote[myUserId]?.expires } } : {}) };
   const [profs, setProfs] = useState<Record<string, Prof>>({});
   const [now, setNow] = useState(Date.now());
   const boxRef = useRef<HTMLDivElement>(null);
@@ -58,44 +63,19 @@ const LiveLocationMap = ({ open, onClose, myUserId, conversationId, groupId, con
   const markers = useRef<Record<string, { m: L.Marker; c: L.Circle; key: string }>>({});
   const fitted = useRef(0);
 
-  const upsert = (l: Live) => setLive((p) => (p[l.uid] && p[l.uid].ts > l.ts ? p : { ...p, [l.uid]: l }));
-
-  // Initial state from DB + instant broadcast updates.
   useEffect(() => {
-    if (!open || !scope) return;
-    let alive = true;
-    (async () => {
-      let q = supabase.from("location_shares").select("id, user_id, expires_at").eq("active", true);
-      q = conversationId ? q.eq("conversation_id", conversationId) : q.eq("group_id", groupId!);
-      const { data } = await q;
-      if (!alive || !data) return;
-      for (const s of data) {
-        const { data: p } = await supabase.from("location_pings").select("lat,lng,accuracy,created_at")
-          .eq("share_id", s.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-        if (p && alive) upsert({ uid: s.user_id, lat: p.lat, lng: p.lng, acc: p.accuracy, ts: new Date(p.created_at).getTime(), expires: s.expires_at });
-      }
-    })();
-    const ch = supabase.channel(liveLocChannel(scope), { config: { broadcast: { self: false } } })
-      .on("broadcast", { event: "pos" }, ({ payload }) => {
-        const p = payload as any;
-        if (p?.user_id && typeof p.lat === "number") upsert({ uid: p.user_id, lat: p.lat, lng: p.lng, acc: p.acc, heading: p.heading, speed: p.speed, ts: Date.now(), expires: p.expires_at });
-      })
-      .on("broadcast", { event: "stop" }, ({ payload }) => {
-        const uid = (payload as any)?.user_id;
-        if (uid) setLive((p) => { const n = { ...p }; delete n[uid]; return n; });
-      })
-      .subscribe();
+    if (!open) return;
+    setOwn(null); setGeoError(null);
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => { alive = false; supabase.removeChannel(ch); clearInterval(tick); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => clearInterval(tick);
   }, [open, scope]);
 
   // My own position always, even when not sharing.
   useEffect(() => {
     if (!open || !navigator.geolocation) return;
-    const set = (p: GeolocationPosition) => upsert({ uid: myUserId, lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, heading: p.coords.heading, speed: p.coords.speed, ts: Date.now() });
-    navigator.geolocation.getCurrentPosition(set, () => {}, { maximumAge: 60000, timeout: 10000 });
-    const id = navigator.geolocation.watchPosition(set, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+    const set = (p: GeolocationPosition) => setOwn({ uid: myUserId, lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, heading: p.coords.heading, speed: p.coords.speed, ts: Date.now() });
+    navigator.geolocation.getCurrentPosition(set, e => setGeoError(e.message), { maximumAge: 60000, timeout: 10000 });
+    const id = navigator.geolocation.watchPosition(set, e => setGeoError(e.message), { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
     return () => navigator.geolocation.clearWatch(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, myUserId]);
@@ -120,16 +100,16 @@ const LiveLocationMap = ({ open, onClose, myUserId, conversationId, groupId, con
     const t = setTimeout(() => {
       const el = boxRef.current;
       if (!el || mapRef.current) return;
-      const map = L.map(el, { zoomControl: false, attributionControl: true }).setView([20, -40], 3);
+      const map = L.map(el, { zoomControl: false, attributionControl: true, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 180, wheelDebounceTime: 80 }).setView([20, -40], 3);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap", className: "magma-dark-tiles" }).addTo(map);
-      mapRef.current = map; fitted.current = 0; markers.current = {};
+      mapRef.current = map; fitted.current = 0; markers.current = {}; setMapReady(true);
       ro = new ResizeObserver(() => map.invalidateSize()); ro.observe(el);
       [50, 300, 800].forEach((ms) => setTimeout(() => map.invalidateSize(), ms));
     }, 30);
-    return () => { clearTimeout(t); ro?.disconnect(); mapRef.current?.remove(); mapRef.current = null; markers.current = {}; };
+    return () => { clearTimeout(t); ro?.disconnect(); mapRef.current?.remove(); mapRef.current = null; markers.current = {}; setMapReady(false); };
   }, [open]);
 
-  const points = Object.values(live);
+  const points = Object.values(live).filter(p => !p.expires || Date.parse(p.expires) > now);
   const fit = (animate = true) => {
     const map = mapRef.current; if (!map || !points.length) return;
     if (points.length === 1) map.flyTo([points[0].lat, points[0].lng], 16, { duration: animate ? 1 : 0 });
@@ -156,7 +136,7 @@ const LiveLocationMap = ({ open, onClose, myUserId, conversationId, groupId, con
     for (const uid of Object.keys(markers.current)) if (!live[uid]) { markers.current[uid].m.remove(); markers.current[uid].c.remove(); delete markers.current[uid]; }
     if (points.length && fitted.current !== points.length) { fitted.current = points.length; fit(fitted.current > 1); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, profs]);
+  }, [remote, own, profs, mapReady, now]);
 
   const me = live[myUserId];
   const others = useMemo(() => points.filter((p) => p.uid !== myUserId), [points, myUserId]);
@@ -166,8 +146,8 @@ const LiveLocationMap = ({ open, onClose, myUserId, conversationId, groupId, con
     <AnimatePresence>
       {open && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
-          className="fixed inset-0 z-[95] bg-[#120806] overflow-hidden" style={{ height: "100dvh" }}>
-          <div ref={boxRef} className="absolute inset-0 z-0 bg-[#1a0f0b]" />
+          className="fixed inset-0 z-[95] bg-background overflow-hidden" style={{ height: "100dvh" }}>
+          <div ref={boxRef} className="absolute inset-0 z-0 bg-card" />
           <div className="pointer-events-none absolute inset-0 z-[400] bg-[radial-gradient(ellipse_at_top,transparent_40%,rgba(18,8,6,0.55))]" />
 
           {/* Top bar */}
@@ -178,7 +158,7 @@ const LiveLocationMap = ({ open, onClose, myUserId, conversationId, groupId, con
               className="w-11 h-11 shrink-0 rounded-full glass-panel-strong text-foreground flex items-center justify-center shadow-lg active:scale-90 transition"><X size={22} /></button>
             <div className="flex-1 min-w-0 glass-panel-strong rounded-2xl px-4 py-2 shadow-lg max-w-md">
               <p className="font-bold text-sm text-foreground flex items-center gap-2">
-                <span className="relative flex w-2.5 h-2.5"><span className="absolute inset-0 rounded-full bg-green-500 animate-ping" /><span className="relative w-2.5 h-2.5 rounded-full bg-green-500" /></span>
+                <span className="relative flex w-2.5 h-2.5"><span className="absolute inset-0 rounded-full bg-accent animate-ping" /><span className="relative w-2.5 h-2.5 rounded-full bg-accent" /></span>
                 Ubicación en tiempo real
               </p>
               <p className="text-xs text-muted-foreground truncate">
@@ -192,7 +172,7 @@ const LiveLocationMap = ({ open, onClose, myUserId, conversationId, groupId, con
             <button onClick={() => mapRef.current?.zoomIn()} aria-label="Acercar" className="w-11 h-11 rounded-full glass-panel-strong text-foreground text-xl font-bold shadow-lg active:scale-90 transition">+</button>
             <button onClick={() => mapRef.current?.zoomOut()} aria-label="Alejar" className="w-11 h-11 rounded-full glass-panel-strong text-foreground text-xl font-bold shadow-lg active:scale-90 transition">−</button>
             <button onClick={() => flyTo(me)} aria-label="Ir a mí" className="w-11 h-11 rounded-full glass-panel-strong text-primary flex items-center justify-center shadow-lg active:scale-90 transition"><LocateFixed size={20} /></button>
-            <button onClick={() => fit()} aria-label="Ver a todos" className="w-11 h-11 rounded-full glass-panel-strong text-sky-400 flex items-center justify-center shadow-lg active:scale-90 transition"><Users size={19} /></button>
+            <button onClick={() => fit()} aria-label="Ver a todos" className="w-11 h-11 rounded-full glass-panel-strong text-accent flex items-center justify-center shadow-lg active:scale-90 transition"><Users size={19} /></button>
           </div>
 
           {points.length === 0 && (
@@ -201,6 +181,7 @@ const LiveLocationMap = ({ open, onClose, myUserId, conversationId, groupId, con
             </div>
           )}
 
+          {(locationError || geoError) && <div role="status" className="absolute left-3 right-16 top-24 z-[1000] rounded-2xl bg-card border border-border p-3 text-xs text-muted-foreground">{locationError ? "No pudimos cargar la ubicación compartida. Reabre el mapa para reintentar." : "Tu ubicación no está disponible. Puedes ver la del contacto sin compartir la tuya."}</div>}
           {/* Bottom sheet */}
           <motion.div initial={{ y: 200 }} animate={{ y: 0 }} transition={{ type: "spring", damping: 24, delay: 0.1 }}
             className="absolute bottom-0 inset-x-0 z-[1000] mx-auto w-full sm:max-w-md sm:mb-4 sm:rounded-3xl rounded-t-3xl glass-panel-strong border border-primary/20 shadow-2xl"
@@ -212,20 +193,20 @@ const LiveLocationMap = ({ open, onClose, myUserId, conversationId, groupId, con
                 const pr = profs[p.uid];
                 return (
                   <button key={p.uid} onClick={() => flyTo(p)} className="w-full flex items-center gap-3 p-2 rounded-2xl hover:bg-muted/40 active:scale-[0.98] transition text-left">
-                    <div className={`w-11 h-11 shrink-0 rounded-full p-[2px] ${isMe ? "bg-orange-500" : "bg-sky-400"}`}>
+                    <div className={`w-11 h-11 shrink-0 rounded-full p-[2px] ${isMe ? "bg-primary" : "bg-accent"}`}>
                       {pr?.avatar ? <img src={pr.avatar} alt="" className="w-full h-full rounded-full object-cover" />
                         : <div className="w-full h-full rounded-full magma-gradient flex items-center justify-center font-bold text-primary-foreground">{nameOf(p.uid).charAt(0)}</div>}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-foreground truncate">{nameOf(p.uid)}</p>
                       <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
-                        <Radio size={11} className={now - p.ts < 15000 ? "text-green-500" : "text-muted-foreground"} />
+                        <Radio size={11} className={now - p.ts < 15000 ? "text-accent" : "text-muted-foreground"} />
                         {ago(p.ts, now)}
-                        {p.speed && p.speed > 0.8 ? ` · ${Math.round(p.speed * 3.6)} km/h` : " · quieto"}
+                        {p.speed != null && p.speed > 0.8 ? ` · ${Math.round(p.speed * 3.6)} km/h` : ""}
                         {!isMe && p.expires !== undefined && <><Clock size={11} className="ml-1" /> {left(p.expires, now)}</>}
                       </p>
                     </div>
-                    {!isMe && me && <span className="text-xs font-bold text-primary whitespace-nowrap">{fmtDist(distKm(me, p))}</span>}
+                    {!isMe && me && <span className="text-xs font-bold text-primary whitespace-nowrap">{fmtDist(locationDistanceKm(me, p))}</span>}
                   </button>
                 );
               })}
