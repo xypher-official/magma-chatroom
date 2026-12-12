@@ -4,6 +4,8 @@ import Badges from "./Badges";
 import { useState } from "react";
 import { useUiSettings } from "@/hooks/useUiSettings";
 import AppLogoPicker from "./AppLogoPicker";
+import T from "./T";
+import { isChristmasSeason } from "../../supabase/functions/_shared/christmas";
 
 export interface ContactRow {
   id: string;
@@ -92,6 +94,7 @@ const ChatSidebar = ({
         </div>
       </div>
 
+      {isChristmasSeason() && <div className="mx-3 mt-3 rounded-2xl border border-accent/20 bg-accent/5 px-3 py-2 flex items-center gap-3"><span className="text-xl" aria-hidden="true">🎄</span><div><p className="text-xs font-semibold text-foreground"><T>Magma · Edición Navidad</T></p><p className="text-[10px] text-muted-foreground"><T>Comparte momentos, estés donde estés.</T></p></div></div>}
       <div className="flex border-b border-border">
         {([["chats", t("tab.chats", "Chats"), MessageCircle], ["groups", t("tab.groups", "Grupos"), Users]] as const).map(([key, label, Icon]) => (
           <button key={key} onClick={() => setTab(key as "chats" | "groups")}
@@ -121,7 +124,7 @@ const ChatSidebar = ({
             {filteredContacts.map((contact, i) => (
               <motion.button key={contact.id} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.04 }} onClick={() => onSelectContact(contact.id)}
-                className={`w-full flex items-center gap-3 p-3 mx-2 rounded-xl transition-all duration-200 ${
+                className={`w-[calc(100%-1rem)] flex items-center gap-3 p-3 mx-2 rounded-xl transition-all duration-200 ${
                   activeContact === contact.id ? "bg-primary/15 border border-primary/20" : "hover:bg-muted border border-transparent"
                 }`}>
                 <div className="relative">
@@ -151,7 +154,7 @@ const ChatSidebar = ({
             {filteredGroups.map((g, i) => (
               <motion.button key={g.id} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.04 }} onClick={() => onSelectGroup(g.id)}
-                className={`w-full flex items-center gap-3 p-3 mx-2 rounded-xl transition-all duration-200 ${
+                className={`w-[calc(100%-1rem)] flex items-center gap-3 p-3 mx-2 rounded-xl transition-all duration-200 ${
                   activeGroup === g.id ? "bg-primary/15 border border-primary/20" : "hover:bg-muted border border-transparent"
                 }`}>
                 <div className="w-11 h-11 rounded-full bg-gradient-to-br from-fuchsia-500 to-purple-700 flex items-center justify-center text-white font-bold text-sm">

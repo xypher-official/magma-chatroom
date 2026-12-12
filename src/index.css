@@ -1,9 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 #lovable-badge { display: none !important; }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @layer base {
   :root {
@@ -192,3 +192,26 @@
 @layer utilities {
   .location-preview-pin { display:block; width:22px;height:22px;border:3px solid hsl(var(--foreground));border-radius:50%;background:hsl(var(--primary));box-shadow:0 0 0 7px hsl(var(--primary)/0.25); }
 }
+
+@layer base {
+  :root[data-season="christmas"] {
+    --background: 161 27% 6%; --foreground: 42 30% 94%;
+    --card: 161 22% 10%; --popover: 161 22% 10%;
+    --secondary: 161 20% 14%; --muted: 161 17% 15%; --muted-foreground: 155 10% 65%;
+    --border: 158 18% 21%; --input: 161 17% 15%;
+    --sidebar-background: 161 24% 8%; --sidebar-accent: 161 20% 14%;
+    --sidebar-border: 158 18% 21%; --sidebar-ring: 350 72% 54%;
+    --magma-glow: 40 75% 65%; --magma-deep: 350 60% 36%; --magma-ember: 350 72% 54%;
+  }
+}
+@layer utilities {
+  [data-season="christmas"] .magma-gradient { background:linear-gradient(135deg,hsl(var(--primary)),hsl(var(--magma-deep))); }
+  [data-season="christmas"] .magma-gradient-text { background:linear-gradient(115deg,hsl(var(--foreground)),hsl(var(--magma-glow)));background-clip:text;-webkit-background-clip:text; }
+  [data-season="christmas"] .ember-bg { background:radial-gradient(ellipse at top,hsl(var(--accent)/0.14),transparent 65%); }
+  [data-season="christmas"] .glass-panel { background:hsl(var(--card)/0.8);border-color:hsl(var(--border)/0.65); }
+  [data-season="christmas"] .glass-panel-strong { background:hsl(var(--card)/0.92);border-color:hsl(var(--border)); }
+  [data-season="christmas"] .magma-glow-sm { box-shadow:0 4px 18px hsl(var(--primary)/0.12); }
+  .winter-snow { background:hsl(var(--foreground));box-shadow:0 0 8px hsl(var(--foreground)/0.3);animation:winter-snowfall linear infinite; }
+}
+@keyframes winter-snowfall { from { transform:translate3d(0,-10vh,0);opacity:0; } 15% {opacity:0.55;} 85% {opacity:0.55;} to {transform:translate3d(35px,105vh,0);opacity:0;} }
+@media (prefers-reduced-motion:reduce) { .winter-snow,.magma-loc-wave {animation:none!important;} }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { isChristmasSeason } from "../../supabase/functions/_shared/christmas";
+
 interface Particle {
   id: number;
   left: number;
@@ -24,18 +26,19 @@ const LavaParticles = () => {
     setParticles(generated);
   }, []);
 
+  const winter = isChristmasSeason();
   return (
     <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
       {particles.map((p) => (
         <div
           key={p.id}
-          className="absolute rounded-full animate-float-up"
+          className={`absolute rounded-full ${winter ? "winter-snow" : "animate-float-up"}`}
           style={{
             left: `${p.left}%`,
             width: p.size,
             height: p.size,
-            background: `radial-gradient(circle, hsl(${p.hue} 100% 60%), hsl(${p.hue} 100% 40%))`,
-            boxShadow: `0 0 ${p.size * 2}px hsl(${p.hue} 100% 50% / 0.6)`,
+            background: winter ? undefined : `radial-gradient(circle, hsl(${p.hue} 100% 60%), hsl(${p.hue} 100% 40%))`,
+            boxShadow: winter ? undefined : `0 0 ${p.size * 2}px hsl(${p.hue} 100% 50% / 0.6)`,
             animationDuration: `${p.duration}s`,
             animationDelay: `${p.delay}s`,
           }}

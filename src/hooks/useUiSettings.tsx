@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+import { isChristmasSeason } from "../../supabase/functions/_shared/christmas";
+
 type Settings = Record<string, string>;
 
 const DEFAULTS: Settings = {
@@ -22,6 +24,8 @@ export const UiSettingsProvider = ({ children }: { children: ReactNode }) => {
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
 
   const apply = (s: Settings) => {
+    document.documentElement.dataset.season = isChristmasSeason() ? 'christmas' : 'magma';
+    if (isChristmasSeason()) s = { ...s, 'theme.primary': '350 72% 54%', 'theme.accent': '158 47% 46%' };
     if (s["theme.primary"]) {
       document.documentElement.style.setProperty("--primary", s["theme.primary"]);
       document.documentElement.style.setProperty("--ring", s["theme.primary"]);
@@ -35,6 +39,7 @@ export const UiSettingsProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     let mounted = true;
+    apply(DEFAULTS);
     supabase.from("ui_settings").select("key,value").then(({ data }) => {
       if (!mounted || !data) return;
       const next = { ...DEFAULTS };
