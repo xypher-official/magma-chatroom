@@ -1,5 +1,6 @@
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { CHRISTMAS_COUPON, isChristmasOffer } from "../_shared/christmas.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -24,6 +25,7 @@ Deno.serve(async (req) => {
       customer_email: customerId ? undefined : user.email,
       line_items: [{ price: PRICE_ID, quantity: 1 }],
       mode: "subscription",
+      ...(isChristmasOffer() ? { discounts: [{ coupon: CHRISTMAS_COUPON }] } : {}),
       success_url: `${origin}/membership?success=1`,
       cancel_url: `${origin}/membership?canceled=1`,
     });

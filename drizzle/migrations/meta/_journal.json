@@ -71,6 +71,13 @@
       "when": 1797047352233,
       "tag": "0009_christmas_personalization",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797295279776,
+      "tag": "0010_plus_personalization_write_own",
+      "breakpoints": true
     }
   ]
 }
