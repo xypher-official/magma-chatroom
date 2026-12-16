@@ -4,7 +4,7 @@ import Badges from "./Badges";
 import { useState } from "react";
 import { useUiSettings } from "@/hooks/useUiSettings";
 import AppLogoPicker from "./AppLogoPicker";
-import T from "./T";
+import ChristmasBanner from "./ChristmasBanner";
 import { isChristmasSeason } from "../../supabase/functions/_shared/christmas";
 
 export interface ContactRow {
@@ -94,7 +94,7 @@ const ChatSidebar = ({
         </div>
       </div>
 
-      {isChristmasSeason() && <div className="mx-3 mt-3 rounded-2xl border border-accent/20 bg-accent/5 px-3 py-2 flex items-center gap-3"><span className="text-xl" aria-hidden="true">🎄</span><div><p className="text-xs font-semibold text-foreground"><T>Magma · Edición Navidad</T></p><p className="text-[10px] text-muted-foreground"><T>Comparte momentos, estés donde estés.</T></p></div></div>}
+      {isChristmasSeason() && <ChristmasBanner />}
       <div className="flex border-b border-border">
         {([["chats", t("tab.chats", "Chats"), MessageCircle], ["groups", t("tab.groups", "Grupos"), Users]] as const).map(([key, label, Icon]) => (
           <button key={key} onClick={() => setTab(key as "chats" | "groups")}

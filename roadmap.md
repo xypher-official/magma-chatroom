@@ -14,7 +14,7 @@
 - [ ] Verify invitation links, festive controls, and membership restrictions.
 # Map and Christmas update
 - [ ] Finish shared live map, real chat preview, group sharing and responsive checks.
-- [ ] Apply Christmas visual refresh with existing winter logo and professional animations.
+- [x] Apply Christmas visual refresh with existing winter logo and professional animations.
 - [ ] Add exclusive Christmas wallpapers, bubble colors, saved favorite themes and profile options.
 - [ ] Apply US$0.99 offer through January 1; first month only, then US$1.99/month; existing subscriptions unchanged.
 - [ ] Test, deploy changed functions and commit all changes.
