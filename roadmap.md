@@ -18,3 +18,9 @@
 - [ ] Add exclusive Christmas wallpapers, bubble colors, saved favorite themes and profile options.
 - [ ] Apply US$0.99 offer through January 1; first month only, then US$1.99/month; existing subscriptions unchanged.
 - [ ] Test, deploy changed functions and commit all changes.
+
+# Admin control center
+- [ ] Rebuild the admin shell with responsive navigation, polished motion and section search.
+- [ ] Add a live control-center overview, site-mode shortcuts and searchable user management.
+- [ ] Expand validated admin AI tools for site mode, videos, groups, channels, live streams and chat moderation.
+- [ ] Test the new rules and responsive layouts, deploy changed functions and commit the update.
