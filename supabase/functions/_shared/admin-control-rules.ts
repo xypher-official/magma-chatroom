@@ -25,6 +25,7 @@ export function normalizeChannelName(value: unknown): string {
   const name = String(value ?? "")
     .trim()
     .replace(/^#+/, "")
+    .trim()
     .replace(/\s+/g, "-")
     .toLowerCase();
   if (!name || name.length > 40 || !/^[\p{L}\p{N}_-]+$/u.test(name)) {
@@ -85,4 +86,9 @@ export function buildVideoDetailsPatch(args: {
   }
   if (!Object.keys(patch).length) throw new Error("No hay cambios para el video.");
   return patch;
+}
+
+
+export function hasExplicitAdminConfirmation(text: string): boolean {
+  return /\b(confirmo|confirmar|confirmed|i confirm)\b/i.test(text) || /^\s*(sí|si|yes)[,.!\s]+(vac[ií]a|elimina|finaliza|end|clear)\b/i.test(text);
 }

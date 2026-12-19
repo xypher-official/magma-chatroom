@@ -1,10 +1,7 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3";
+import { executeAdminControl } from "../_shared/admin-control.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -154,6 +151,13 @@ Deno.serve(async (req) => {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    if (action === "control_center" || action === "set_site_mode" || action === "list_admin_users") {
+      const parsed = z.object({ action: z.enum(["control_center", "set_site_mode", "list_admin_users"]), mode: z.enum(["public", "private", "maintenance"]).optional(), query: z.string().max(80).optional(), filter: z.enum(["all", "verified", "banned"]).optional(), offset: z.number().int().min(0).max(100000).optional() }).safeParse(body);
+      if (!parsed.success || (action === "set_site_mode" && !parsed.data.mode)) return new Response(JSON.stringify({ error: "Modo inválido" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const result = await executeAdminControl(action, parsed.data, admin);
+      return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     if (action === "broadcast") {

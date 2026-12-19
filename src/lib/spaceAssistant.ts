@@ -15,5 +15,5 @@ export async function requestSpaceAssistant(name: "magai-space" | "admin-ai", me
   }
   if (data?.error) throw new Error(data.error);
   if (typeof data?.reply !== "string" || !data.reply.trim()) throw new Error("MiniCPM devolvió una respuesta vacía.");
-  return data as { reply: string; used?: number; provider: string; model: string };
+  return data as { reply: string; used?: number; actions?: { name: string; ok: boolean; result: unknown }[]; provider: string; model: string };
 }

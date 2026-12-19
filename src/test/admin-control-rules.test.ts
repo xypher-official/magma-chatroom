@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildVideoStatusPatch,
+  buildVideoDetailsPatch,
+  hasExplicitAdminConfirmation,
   normalizeChannelName,
   normalizeSiteMode,
   requireUuid,
@@ -45,5 +47,20 @@ describe("admin control rules", () => {
   it("rejects malformed resource ids", () => {
     expect(requireUuid("123e4567-e89b-42d3-a456-426614174000", "video_id")).toBe("123e4567-e89b-42d3-a456-426614174000");
     expect(() => requireUuid("1; drop table videos", "video_id")).toThrow();
+  });
+});
+
+
+describe("additional admin safeguards", () => {
+  it("requires the administrator's own confirmation for destructive new tools", () => {
+    expect(hasExplicitAdminConfirmation("Lista los grupos")).toBe(false);
+    expect(hasExplicitAdminConfirmation("Vacía este chat")).toBe(false);
+    expect(hasExplicitAdminConfirmation("Confirmo, vacía el chat seleccionado")).toBe(true);
+  });
+  it("validates editable video fields without allowing arbitrary columns", () => {
+    expect(buildVideoDetailsPatch({ title: "  Estreno  ", kind: "short" })).toEqual({ title: "Estreno", kind: "short" });
+    expect(() => buildVideoDetailsPatch({ title: "" })).toThrow();
+    expect(() => buildVideoDetailsPatch({ kind: "live" })).toThrow();
+    expect(() => buildVideoDetailsPatch({})).toThrow();
   });
 });

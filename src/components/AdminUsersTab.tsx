@@ -4,6 +4,11 @@ import { Ban, Check, MessageSquare, Search, ShieldCheck, Trash2, UserRound, X } 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import Badges from "./Badges";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
+import { adminRequest } from "./AdminControlCenter";
+import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 
 export interface AdminProfile {
   user_id: string;
@@ -25,22 +30,20 @@ interface Props {
 }
 
 const AdminUsersTab = ({ profiles, myUserId, onMessage }: Props) => {
-  const [rows, setRows] = useState(profiles.filter((profile) => !profile.is_official));
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [params, setParams] = useSearchParams();
+  const query = params.get("adminUsersQuery") ?? "";
+  const filter = (["all", "verified", "banned"].includes(params.get("adminUsersFilter") ?? "") ? params.get("adminUsersFilter") : "all") as Filter;
+  const offset = Math.max(0, Number(params.get("adminUsersOffset")) || 0);
+  const setParam = (key: string, value: string) => setParams(previous => { const next = new URLSearchParams(previous); next.set(key, value); if (key !== "adminUsersOffset") next.delete("adminUsersOffset"); return next; }, { replace: true });
+  const setQuery = (value: string) => setParam("adminUsersQuery", value.slice(0, 80));
+  const setFilter = (value: string) => setParam("adminUsersFilter", value);
+  const cache = useQueryClient();
+  const usersQuery = useQuery({ queryKey: ["admin-users", query, filter, offset], queryFn: () => adminRequest({ action: "list_admin_users", query, filter, offset }), refetchInterval: 30_000 });
+  const [rows, setRows] = useState<AdminProfile[]>([]);
   const [pending, setPending] = useState<string | null>(null);
-
-  useEffect(() => {
-    setRows(profiles.filter((profile) => !profile.is_official));
-  }, [profiles]);
-
-  const visible = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return rows
-      .filter((profile) => filter === "all" || (filter === "verified" ? profile.is_verified : profile.is_banned))
-      .filter((profile) => !normalized || `${profile.display_name} ${profile.username}`.toLowerCase().includes(normalized))
-      .sort((a, b) => a.display_name.localeCompare(b.display_name));
-  }, [rows, query, filter]);
+  const [toRemove, setToRemove] = useState<AdminProfile | null>(null);
+  useEffect(() => { if (usersQuery.data) setRows(usersQuery.data.users); }, [usersQuery.data]);
+  const visible = rows;
 
   const run = async (profile: AdminProfile, action: string, value?: boolean) => {
     setPending(profile.user_id);
@@ -52,6 +55,8 @@ const AdminUsersTab = ({ profiles, myUserId, onMessage }: Props) => {
       toast.error(data?.error ?? error?.message ?? "No se pudo completar la acción");
       return false;
     }
+    cache.invalidateQueries({ queryKey: ["admin-users"] });
+    cache.invalidateQueries({ queryKey: ["admin-control-center"] });
     return true;
   };
 
@@ -68,7 +73,6 @@ const AdminUsersTab = ({ profiles, myUserId, onMessage }: Props) => {
   };
 
   const remove = async (profile: AdminProfile) => {
-    if (!window.confirm(`¿Eliminar permanentemente a ${profile.display_name}? Esta acción no se puede deshacer.`)) return;
     if (!(await run(profile, "delete_user"))) return;
     setRows((current) => current.filter((row) => row.user_id !== profile.user_id));
     toast.success(`${profile.display_name} fue eliminado`);
@@ -106,14 +110,16 @@ const AdminUsersTab = ({ profiles, myUserId, onMessage }: Props) => {
       </div>
 
       <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
-        <span>{visible.length} de {rows.length} usuarios</span>
+        <span>{visible.length} de {usersQuery.data?.total ?? "—"} usuarios</span>
         <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> Gestión protegida</span>
       </div>
 
+      {usersQuery.isLoading && <p role="status" className="py-6 text-center text-sm text-muted-foreground">Cargando usuarios…</p>}
+      {usersQuery.isError && <div role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{usersQuery.error.message} <button className="underline" onClick={() => usersQuery.refetch()}>Reintentar</button></div>}
       <motion.div layout className="space-y-2">
         <AnimatePresence initial={false} mode="popLayout">
           {visible.map((profile, index) => {
-            const busy = pending === profile.user_id;
+            const busy = pending !== null;
             const isMe = profile.user_id === myUserId;
             return (
               <motion.article
@@ -157,7 +163,7 @@ const AdminUsersTab = ({ profiles, myUserId, onMessage }: Props) => {
                       <button onClick={() => toggleBanned(profile)} disabled={busy} className="flex items-center justify-center gap-1.5 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-50">
                         <Ban size={14} /> {profile.is_banned ? "Desbloquear" : "Bloquear"}
                       </button>
-                      <button onClick={() => remove(profile)} disabled={busy} aria-label={`Eliminar a ${profile.display_name}`} className="flex items-center justify-center gap-1.5 rounded-lg bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive transition hover:bg-destructive/20 disabled:opacity-50">
+                      <button onClick={() => setToRemove(profile)} disabled={busy} aria-label={`Eliminar a ${profile.display_name}`} className="flex items-center justify-center gap-1.5 rounded-lg bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive transition hover:bg-destructive/20 disabled:opacity-50">
                         <Trash2 size={14} /> Eliminar
                       </button>
                     </>
@@ -169,13 +175,15 @@ const AdminUsersTab = ({ profiles, myUserId, onMessage }: Props) => {
         </AnimatePresence>
       </motion.div>
 
-      {!visible.length && (
+      {!visible.length && !usersQuery.isLoading && !usersQuery.isError && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-2xl border border-dashed border-border py-12 text-center">
           <Search className="mx-auto mb-3 text-muted-foreground" size={24} />
           <p className="text-sm font-medium text-foreground">No encontramos usuarios</p>
           <p className="mt-1 text-xs text-muted-foreground">Prueba otro nombre o cambia el filtro.</p>
         </motion.div>
       )}
+      <div className="flex items-center justify-between gap-2 pt-2"><Button variant="outline" disabled={offset === 0 || usersQuery.isFetching} onClick={() => setParam("adminUsersOffset", String(Math.max(0, offset - 24)))}>Anterior</Button><span className="text-xs text-muted-foreground">Desde {offset + 1}</span><Button variant="outline" disabled={usersQuery.isFetching || !rows.length || offset + rows.length >= (usersQuery.data?.total ?? 0)} onClick={() => setParam("adminUsersOffset", String(offset + rows.length))}>Siguiente</Button></div>
+      <AlertDialog open={!!toRemove} onOpenChange={(open) => !open && setToRemove(null)}><AlertDialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-lg"><AlertDialogHeader><AlertDialogTitle>¿Eliminar a {toRemove?.display_name}?</AlertDialogTitle><AlertDialogDescription>La cuenta se eliminará permanentemente. Esta acción no se puede deshacer.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => toRemove && remove(toRemove)}>Eliminar cuenta</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>
   );
 };
