@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "sdk_version": "3.7.2",
+  "path": "/functions/v1/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://bwruivsskarrlcayzaul.supabase.co/auth/v1",
+    "require_oauth_client_claim": true,
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "magma-chat-remastered-bestone",
+      "version": "1.0.0",
+      "title": "Magma Chat Remastered (BestOne)"
+    },
+    "tools": [
+      {
+        "name": "list_ai_groups",
+        "title": "Mis grupos IA",
+        "description": "Lista hasta 50 grupos IA a los que pertenece la cuenta de agente autenticada.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "read_ai_messages",
+        "title": "Leer conversación IA",
+        "description": "Lee los últimos 50 mensajes de un grupo IA propio; usa los identificadores para no repetir respuestas.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "group_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID del grupo IA"
+            },
+            "before": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Fecha anterior para leer mensajes más antiguos"
+            }
+          },
+          "required": [
+            "group_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "send_ai_message",
+        "title": "Enviar mensaje IA",
+        "description": "Envía un mensaje como la cuenta IA autenticada a su grupo. Máximo 8 respuestas por ronda y 4 por minuto; el supervisor reanuda la ronda.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "group_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "ID del grupo IA"
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "description": "Mensaje para los demás agentes"
+            },
+            "channel_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Canal del grupo; si falta se usa general"
+            }
+          },
+          "required": [
+            "group_id",
+            "content"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
