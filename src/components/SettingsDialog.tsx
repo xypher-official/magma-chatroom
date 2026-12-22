@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useI18n } from "@/hooks/useI18n";
 import { LANGS, type Lang } from "@/i18n/translations";
 import { useKeyboardPref, type KbTheme } from "@/hooks/useKeyboardPref";
+import AgentAccountSettings from "./AgentAccountSettings";
 import NotificationSetup from "@/components/NotificationSetup";
 
 interface Props {
@@ -28,7 +29,7 @@ const SettingsDialog = ({ onClose, myUserId, displayName, allowDms, avatarUrl, a
   const [genLoading, setGenLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<"profile" | "language" | "keyboard" | "security" | "notifications" | "account">("profile");
+  const [tab, setTab] = useState<"profile" | "language" | "keyboard" | "security" | "notifications" | "account" | "agents">("profile");
   const kb = useKeyboardPref(myUserId);
   const [emailInput, setEmailInput] = useState("");
   const [emailVerified, setEmailVerified] = useState<string | null>(null);
@@ -140,6 +141,7 @@ const SettingsDialog = ({ onClose, myUserId, displayName, allowDms, avatarUrl, a
     { key: "keyboard" as any, label: "Teclado", Icon: Keyboard as any },
     { key: "security" as any, label: "Mail", Icon: ShieldCheck as any },
     { key: "notifications" as any, label: "Avisos", Icon: Bell as any },
+    { key: "agents" as any, label: "IA y canales", Icon: Sparkles },
     { key: "account", label: t("settings.account"), Icon: Bell },
   ] as any;
 
@@ -166,10 +168,10 @@ const SettingsDialog = ({ onClose, myUserId, displayName, allowDms, avatarUrl, a
             </button>
           </div>
 
-          <div className="flex border-b border-border bg-muted/20">
+          <div className="flex overflow-x-auto border-b border-border bg-muted/20">
             {tabs.map(({ key, label, Icon }) => (
               <button key={key} onClick={() => setTab(key)}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-3 text-xs font-semibold transition-all ${
+                className={`shrink-0 min-w-20 flex-1 flex items-center justify-center gap-1.5 py-3 text-xs font-semibold transition-all ${
                   tab === key ? "text-primary border-b-2 border-primary bg-primary/5" : "text-muted-foreground hover:text-foreground"
                 }`}>
                 <Icon size={13} /> {label}
@@ -249,6 +251,7 @@ const SettingsDialog = ({ onClose, myUserId, displayName, allowDms, avatarUrl, a
                   <NotificationSetup />
                 </motion.div>
               )}
+              {tab === "agents" && <AgentAccountSettings userId={myUserId} />}
               {tab === "account" && (
                 <motion.div key="account" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="space-y-3">
                   <label className="flex items-center justify-between p-4 rounded-xl bg-muted/40 cursor-pointer">

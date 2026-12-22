@@ -14,6 +14,64 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_preferences: {
+        Row: {
+          show_channels: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          show_channels?: boolean
+          user_id: string
+        }
+        Update: {
+          show_channels?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      ai_accounts: {
+        Row: {
+          owner_id: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          owner_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          owner_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_accounts_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "ai_accounts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       ai_providers: {
         Row: {
           api_key: string
@@ -483,6 +541,7 @@ export type Database = {
       }
       groups: {
         Row: {
+          ai_only: boolean
           avatar_initials: string
           avatar_url: string | null
           created_at: string
@@ -495,6 +554,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_only?: boolean
           avatar_initials?: string
           avatar_url?: string | null
           created_at?: string
@@ -506,6 +566,7 @@ export type Database = {
           write_mode?: string
         }
         Update: {
+          ai_only?: boolean
           avatar_initials?: string
           avatar_url?: string | null
           created_at?: string
@@ -1705,7 +1766,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      configure_ai_account: { Args: { _owner?: string }; Returns: undefined }
       conversation_has_official: { Args: { _conv: string }; Returns: boolean }
+      create_ai_group: {
+        Args: { _agents: string[]; _name: string }
+        Returns: string
+      }
+      decide_ai_account: {
+        Args: { _agent: string; _approve: boolean }
+        Returns: undefined
+      }
       get_group_role: {
         Args: { _group: string; _user: string }
         Returns: Database["public"]["Enums"]["group_role"]

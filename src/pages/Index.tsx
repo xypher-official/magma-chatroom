@@ -1,3 +1,5 @@
+import { oauthReturnPath } from "@/lib/oauth-return-path";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,7 +49,13 @@ const formatTime = (iso: string) => {
 };
 
 const Index = () => {
+  const [returnParams] = useSearchParams();
+  const navigate = useNavigate();
   const [session, setSession] = useState<Session | null>(null);
+  useEffect(() => {
+    const next = oauthReturnPath(returnParams.get("next"));
+    if (session && next !== "/") navigate(next, { replace: true });
+  }, [session, returnParams, navigate]);
   const [myProfile, setMyProfile] = useState<Profile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});

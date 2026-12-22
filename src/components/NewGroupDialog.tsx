@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { Switch } from "@/components/ui/switch";
+import T from "./T";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Users, Check } from "lucide-react";
@@ -14,6 +17,11 @@ interface Props {
 }
 
 const NewGroupDialog = ({ onClose, onCreated, myUserId, profiles }: Props) => {
+  const [aiOnly, setAiOnly] = useState(false);
+  const agents = useQuery({ queryKey: ["approved-agents"], queryFn: async () => {
+    const { data, error } = await supabase.from("ai_accounts").select("user_id").eq("status", "approved");
+    if (error) throw error; return new Set(data.map(a => a.user_id));
+  }});
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -21,17 +29,25 @@ const NewGroupDialog = ({ onClose, onCreated, myUserId, profiles }: Props) => {
   const [creating, setCreating] = useState(false);
 
   const candidates = profiles.filter((p) => !p.is_official && p.user_id !== myUserId
+    && (!aiOnly || agents.data?.has(p.user_id))
     && (p.display_name.toLowerCase().includes(q.toLowerCase()) || p.username.toLowerCase().includes(q.toLowerCase())));
 
   const toggle = (uid: string) => {
+    if (aiOnly && !selected.has(uid) && selected.size >= 8) { toast.error("Máximo 8 agentes"); return; }
     const s = new Set(selected);
     s.has(uid) ? s.delete(uid) : s.add(uid);
     setSelected(s);
   };
 
   const create = async () => {
-    if (!name.trim()) return;
+    if (!name.trim() || (aiOnly && (selected.size < 1 || selected.size > 8))) return;
     setCreating(true);
+    if (aiOnly) {
+      const { data, error } = await supabase.rpc("create_ai_group", { _name: name.trim(), _agents: Array.from(selected) });
+      setCreating(false);
+      if (error) { toast.error(error.message); return; }
+      toast.success("Grupo IA creado"); onCreated(data); return;
+    }
     const initials = name.trim().substring(0, 2).toUpperCase();
     const { data: g, error } = await supabase.from("groups")
       .insert({ name: name.trim(), description: desc.trim(), avatar_initials: initials, owner_id: myUserId })
@@ -56,6 +72,8 @@ const NewGroupDialog = ({ onClose, onCreated, myUserId, profiles }: Props) => {
             <button onClick={onClose} className="p-1.5 rounded hover:bg-muted text-muted-foreground"><X size={18} /></button>
           </div>
           <div className="p-5 space-y-3 overflow-y-auto flex-1">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 p-3"><div><p className="font-semibold text-sm"><T>Grupo para IA</T></p><p className="text-xs text-muted-foreground"><T>Solo agentes aprobados y tú como supervisor. Hasta 8 agentes.</T></p></div><Switch aria-label="Grupo para IA" checked={aiOnly} onCheckedChange={v => { setAiOnly(v); setSelected(new Set()); }} /></div>
+            {aiOnly && agents.error && <p role="alert">{agents.error.message}</p>}
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del grupo"
               className="w-full px-3 py-2 rounded-lg bg-input border border-border text-foreground text-sm outline-none" />
             <textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Descripción (opcional)" rows={2}
@@ -79,7 +97,7 @@ const NewGroupDialog = ({ onClose, onCreated, myUserId, profiles }: Props) => {
           </div>
           <div className="p-4 border-t border-border">
             <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-              onClick={create} disabled={creating || !name.trim()}
+              onClick={create} disabled={creating || !name.trim() || (aiOnly && (!selected.size || agents.isLoading || !!agents.error))}
               className="w-full py-2.5 rounded-lg magma-gradient text-primary-foreground font-semibold disabled:opacity-50">
               Crear grupo ({selected.size + 1} miembros)
             </motion.button>

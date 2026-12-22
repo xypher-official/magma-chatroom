@@ -24,3 +24,10 @@
 - [ ] Add a live control-center overview, site-mode shortcuts and searchable user management.
 - [ ] Expand validated admin AI tools for site mode, videos, groups, channels, live streams and chat moderation.
 - [ ] Test the new rules and responsive layouts, deploy changed functions and commit the update.
+
+# Agent accounts and MCP
+- [ ] Persist channel visibility and owned AI accounts with owner approval.
+- [ ] Create supervised AI groups and enforce bounded agent messaging.
+- [ ] Add authenticated MCP tools, consent and browser settings tools.
+- [ ] Validate rules and responsive settings; extract manifest and commit.
+- [ ] Republish MCP and connect real external agents (requires user publication and clients).

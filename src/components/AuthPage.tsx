@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
-import { Link } from "react-router-dom";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { Flame, Lock, User as UserIcon, Eye, EyeOff, ArrowRight, Check, WandSparkles, Globe, AlertCircle, X, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -18,6 +19,9 @@ const usernameToEmail = (u: string) =>
 
 const AuthPage = () => {
   const { t, lang, setLang } = useI18n();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const next = oauthReturnPath(params.get("next"));
   const [tab, setTab] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -59,7 +63,7 @@ const AuthPage = () => {
       if (tab === "register") {
         const { error } = await supabase.auth.signUp({
           email, password,
-          options: { emailRedirectTo: `${window.location.origin}/`, data: { username: u, display_name: u } },
+          options: { emailRedirectTo: new URL(next, window.location.origin).href, data: { username: u, display_name: u } },
         });
         if (error) throw error;
         // Save terms acceptance
@@ -80,6 +84,7 @@ const AuthPage = () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (session) {
+          if (next !== "/") navigate(next, { replace: true });
           await supabase.functions.invoke("admin-actions", { body: { action: "bootstrap_support_for_me" } });
         }
       } catch (err) { console.warn("bootstrap failed", err); }

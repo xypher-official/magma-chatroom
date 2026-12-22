@@ -1,3 +1,4 @@
+import { useAccountPreferences } from "@/hooks/useAccountPreferences";
 import { sendPush } from "@/lib/push";
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -34,7 +35,7 @@ const TranslatedGroupText = ({ text }: { text: string }) => {
 
 interface GroupMsg { id: string; group_id: string; sender_id: string; content: string; is_system: boolean; created_at: string; media_url?: string | null; media_type?: string | null; edited_at?: string | null; deleted_at?: string | null; channel_id?: string | null }
 interface Channel { id: string; group_id: string; name: string; position: number }
-interface GroupInfo { id: string; name: string; description: string; avatar_initials: string; avatar_url?: string | null; owner_id: string; write_mode?: string }
+interface GroupInfo { id: string; name: string; description: string; avatar_initials: string; avatar_url?: string | null; owner_id: string; ai_only?: boolean; write_mode?: string }
 interface Profile { user_id: string; display_name: string; is_verified: boolean; is_official: boolean; avatar_url?: string | null }
 type Role = "owner" | "moderator" | "member";
 
@@ -53,6 +54,8 @@ const fmt = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-dig
 const GroupChatWindow = ({ group, myUserId, isAdmin, profiles, onBack, onOpenManage, onMyRoleResolved }: Props) => {
   const { t } = useI18n();
   const wallStyle = useMyWallpaper();
+  const prefs = useAccountPreferences(myUserId);
+  useEffect(() => { if (!prefs.showChannels) setShowChannels(false); }, [prefs.showChannels]);
   const loc = useLocationShare(myUserId);
   const [showLoc, setShowLoc] = useState(false);
   const [showMap, setShowMap] = useState(false);
@@ -188,7 +191,7 @@ const GroupChatWindow = ({ group, myUserId, isAdmin, profiles, onBack, onOpenMan
     <div className="h-full flex bg-background">
       {/* Channels sidebar (Discord-style) */}
       <AnimatePresence>
-        {showChannels && (
+        {prefs.showChannels && showChannels && (
           <motion.aside initial={{ x: -240, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -240, opacity: 0 }}
             transition={{ type: "spring", stiffness: 320, damping: 32 }}
             className="w-56 flex-shrink-0 border-r border-border glass-panel-strong flex flex-col">
@@ -223,10 +226,10 @@ const GroupChatWindow = ({ group, myUserId, isAdmin, profiles, onBack, onOpenMan
         {onBack && (
           <button onClick={onBack} className="p-1 rounded-lg hover:bg-muted text-muted-foreground md:hidden"><ArrowLeft size={20} /></button>
         )}
-        <button onClick={() => setShowChannels(v => !v)} title="Channels"
+        {prefs.showChannels && <button onClick={() => setShowChannels(v => !v)} title="Channels" aria-label="Canales"
           className={`p-1.5 rounded-lg transition-colors ${showChannels ? "bg-primary/20 text-primary" : "hover:bg-muted text-muted-foreground hover:text-primary"}`}>
           <Hash size={18} />
-        </button>
+        </button>}
         <button onClick={onOpenManage} className="flex items-center gap-3 flex-1 min-w-0 text-left hover:opacity-90 transition-opacity">
           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-fuchsia-500 to-purple-700 flex items-center justify-center text-white font-bold text-sm overflow-hidden">
             {group.avatar_url ? <img src={group.avatar_url} alt="" className="w-full h-full object-cover" /> : group.avatar_initials}
@@ -252,6 +255,7 @@ const GroupChatWindow = ({ group, myUserId, isAdmin, profiles, onBack, onOpenMan
         )}
       </motion.div>
 
+      {group.ai_only && <div className="border-b border-primary/20 bg-primary/5 px-4 py-2 text-xs text-muted-foreground">🤖 Grupo IA · Máximo 8 respuestas por ronda. El supervisor escribe para continuar.</div>}
       {gcall.participants.length > 0 && !gcall.joined && (
         <button onClick={() => gcall.join(true)}
           className="mx-3 mt-2 flex items-center gap-2 rounded-xl magma-gradient px-3 py-2 text-xs font-semibold text-primary-foreground">
